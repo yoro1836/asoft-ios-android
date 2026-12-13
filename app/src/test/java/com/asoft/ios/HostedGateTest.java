@@ -88,7 +88,7 @@ public class HostedGateTest {
         assertFalse(v.ok());
         assertEquals(Arrays.asList(
                 "This phone's CPU has no pointer authentication (Armv8.3 and newer cores have it); iOS 27 needs it.",
-                "iOS 27 only runs on phones with a Qualcomm Adreno GPU for now; this phone has a Mali GPU."),
+                "iOS 27 only runs on phones with a Qualcomm Adreno or Samsung Xclipse GPU for now; this phone has a Mali GPU."),
                 v.reasons);
         // a Mali phone's kernel is not judged: the GPU reason says it all
         assertFalse(v.problem().contains("kernel"));
@@ -195,8 +195,67 @@ public class HostedGateTest {
     public void aGpuThatIsNeitherAdrenoNorMaliIsNamedForItsMissingNode() {
         HostedGate.Facts f = s25();
         f.gpu = HostedGate.GPU_OTHER;
-        assertEquals(Arrays.asList("iOS 27 only runs on phones with a Qualcomm Adreno GPU for now; this phone's GPU is another kind"
-                + " (it has no /dev/kgsl-3d0)."), HostedGate.decide(f).reasons);
+        assertEquals(Arrays.asList("iOS 27 only runs on phones with a Qualcomm Adreno or Samsung Xclipse GPU for now; this phone's GPU is another kind"
+                + " (it has no /dev/kgsl-3d0 and no amdgpu render node)."), HostedGate.decide(f).reasons);
+    }
+
+    /** The Galaxy S24 (SM-S921N): Exynos 2400 / Xclipse 940 on sgpu (an amdgpu render node), kernel 6.1, 8 GB. */
+    private static HostedGate.Facts s24() {
+        HostedGate.Facts f = s25();
+        f.gpu = HostedGate.GPU_XCLIPSE;
+        f.kernelRelease = "6.1.75-android14-11-g0d1c2b3a4e5f-ab12345678";
+        f.totalRamBytes = 7_300 * MIB;
+        f.model = "SM-S921N";
+        return f;
+    }
+
+    @Test
+    public void anXclipsePhonePassesWithTheExperimentalNote() {
+        HostedGate.Verdict v = HostedGate.decide(s24());
+        assertTrue(v.reasons.toString(), v.ok());
+        assertTrue(v.note, v.note.startsWith("Experimental on Samsung Xclipse GPUs"));
+        // the Xclipse note stands for the model note: an S24 is not "not tested" on top of it
+        assertFalse(v.note, v.note.contains("Not tested on this phone model"));
+    }
+
+    @Test
+    public void theKernelIsNotJudgedOnAnXclipse() {
+        // the engine's amdgpu self-test judges the driver at each start; an old release string is no reason here
+        HostedGate.Facts f = s24();
+        f.kernelRelease = "5.4.0";
+        assertTrue(HostedGate.decide(f).reasons.toString(), HostedGate.decide(f).ok());
+        f.kernelRelease = "";
+        assertTrue(HostedGate.decide(f).ok());
+    }
+
+    @Test
+    public void anXclipsePhoneIsStillRefusedForItsCpu() {
+        HostedGate.Facts f = s24();
+        f.selftest = s9plus().selftest;
+        HostedGate.Verdict v = HostedGate.decide(f);
+        assertFalse(v.ok());
+        assertFalse(v.problem(), v.problem().contains("GPU"));
+    }
+
+    @Test
+    public void onlySgpuAndAmdgpuDriversCountAsXclipse() {
+        assertTrue(HostedGate.amdgpuDriver("sgpu"));
+        assertTrue(HostedGate.amdgpuDriver("amdgpu"));
+        assertFalse(HostedGate.amdgpuDriver(""));
+        assertFalse(HostedGate.amdgpuDriver(null));
+        assertFalse(HostedGate.amdgpuDriver("msm_drm"));
+        assertFalse(HostedGate.amdgpuDriver("mali"));
+        assertFalse(HostedGate.amdgpuDriver("panfrost"));
+    }
+
+    @Test
+    public void xclipseSocsAreTheExynosChipsWithIt() {
+        assertTrue(HostedGate.xclipseSoc("s5e9945"));
+        assertTrue(HostedGate.xclipseSoc("S5E9925"));
+        assertFalse(HostedGate.xclipseSoc("s5e9840"));
+        assertFalse(HostedGate.xclipseSoc("SM8750"));
+        assertFalse(HostedGate.xclipseSoc(""));
+        assertFalse(HostedGate.xclipseSoc(null));
     }
 
     @Test

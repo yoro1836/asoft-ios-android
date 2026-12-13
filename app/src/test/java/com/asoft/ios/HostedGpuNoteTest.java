@@ -22,6 +22,19 @@ public class HostedGpuNoteTest {
     }
 
     @Test
+    public void theXclipseLineSaysThreeD() {
+        String line = "[     1.310] I gpu: amdgpu on /dev/dri/renderD128: sgpu 3.42.0, device 0x73a0 \"Samsung Xclipse (73a0)\", rings GFXx1 COMPUTEx4";
+        assertEquals("gpu: 3D on the phone's GPU (amdgpu on /dev/dri/renderD128: sgpu 3.42.0, device 0x73a0 \"Samsung Xclipse (73a0)\", rings GFXx1 COMPUTEx4)",
+                HostedRun.gpuNote("[     0.010] I disk 0: image\n" + line + "\n"));
+    }
+
+    @Test
+    public void anXclipseThatFellBackSaysWhy() {
+        assertEquals("gpu: 2D only, iOS draws on the CPU: /dev/kgsl-3d0: No such file or directory; amdgpu (sgpu 3.42.0): self-test: userptr refused",
+                HostedRun.gpuNote("[     1.100] I gpu: 2D only: /dev/kgsl-3d0: No such file or directory; amdgpu (sgpu 3.42.0): self-test: userptr refused\n"));
+    }
+
+    @Test
     public void theTwoDLineSaysWhy() {
         assertEquals("gpu: 2D only, iOS draws on the CPU: /dev/kgsl-3d0: Permission denied",
                 HostedRun.gpuNote("[     1.100] I gpu: 2D only: /dev/kgsl-3d0: Permission denied\n"));

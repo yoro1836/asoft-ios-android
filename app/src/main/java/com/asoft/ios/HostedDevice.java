@@ -107,7 +107,8 @@ final class HostedDevice {
         f.abi = Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "";
         f.sdk = Build.VERSION.SDK_INT;
         f.release = Build.VERSION.RELEASE == null ? "" : Build.VERSION.RELEASE;
-        f.gpu = GpuCheck.adreno() ? HostedGate.GPU_ADRENO : new File("/dev/mali0").exists() ? HostedGate.GPU_MALI : HostedGate.GPU_OTHER;
+        f.gpu = GpuCheck.adreno() ? HostedGate.GPU_ADRENO : xclipse() ? HostedGate.GPU_XCLIPSE
+                : new File("/dev/mali0").exists() ? HostedGate.GPU_MALI : HostedGate.GPU_OTHER;
         f.kernelRelease = kernelRelease();
         f.totalRamBytes = GpuCheck.ram(c);
         f.model = Build.MODEL == null ? "" : Build.MODEL;
@@ -116,6 +117,50 @@ final class HostedDevice {
             f.selftest = selftest(c);
         }
         return f;
+    }
+
+    /** The render node the engine's amdgpu renderer opens (asoft-hosted gpu3d.h XH_AMDGPU_NODE). */
+    static final String RENDER_NODE = "/dev/dri/renderD128";
+
+    /**
+     * The kernel driver of {@link #RENDER_NODE} ("sgpu" on the Galaxy S24's Exynos, "amdgpu"), from sysfs: the driver link's
+     * name, else the DRIVER= line of the device's uevent; "" when the node or its device cannot be read.
+     */
+    static String renderDriver() {
+        if (!new File(RENDER_NODE).exists()) {
+            return "";
+        }
+        File device = new File("/sys/class/drm/renderD128/device");
+        try {
+            File driver = new File(device, "driver").getCanonicalFile();
+            if (driver.exists() && !driver.getName().isEmpty()) {
+                return driver.getName();
+            }
+        } catch (IOException | SecurityException e) {
+            // try the uevent
+        }
+        try {
+            for (String line : java.nio.file.Files.readAllLines(new File(device, "uevent").toPath(), java.nio.charset.StandardCharsets.UTF_8)) {
+                if (line.startsWith("DRIVER=")) {
+                    return line.substring("DRIVER=".length()).trim();
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            // not readable
+        }
+        return "";
+    }
+
+    /**
+     * An amdgpu render node that the engine's amdgpu renderer would take: its driver is sgpu or amdgpu, or, when SELinux keeps
+     * sysfs from the app, the node is there on an Exynos with an Xclipse. The engine's own self-test has the last word.
+     */
+    static boolean xclipse() {
+        String driver = renderDriver();
+        if (!driver.isEmpty()) {
+            return HostedGate.amdgpuDriver(driver);
+        }
+        return new File(RENDER_NODE).exists() && Build.VERSION.SDK_INT >= 31 && HostedGate.xclipseSoc(Build.SOC_MODEL);
     }
 
     /** uname's release ("6.6.30-android15-8-g..."); "" when it cannot be read. */

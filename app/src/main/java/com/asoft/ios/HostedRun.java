@@ -443,16 +443,17 @@ final class HostedRun {
         return "";
     }
 
-    // -- what the GPU does: xnuhost says it once, before iOS boots (main.c, gpu3d_kgsl.c)
+    // -- what the GPU does: xnuhost says it once, before iOS boots (main.c, gpu3d_kgsl.c, gpu3d_amdgpu.c)
 
-    private static final String GPU_ON = "gpu: drm2kgsl on ", GPU_OFF = "gpu: 2D only: ";
+    private static final String GPU_ON = "gpu: drm2kgsl on ", GPU_ON_AMDGPU = "gpu: amdgpu on ", GPU_OFF = "gpu: 2D only: ";
 
     /** The most of xnuhost.log that is read for its GPU line: the line comes before the guest's first instruction. */
     static final int GPU_HEAD_BYTES = 256 * 1024;
 
     /**
      * The app log's line about the GPU from the start of xnuhost's log @head: "gpu: 3D on the phone's GPU (drm2kgsl on
-     * /dev/kgsl-3d0: chip 0x44010000, …)" when iOS draws on the Adreno, "gpu: 2D only, iOS draws on the CPU: WHY" when the
+     * /dev/kgsl-3d0: chip 0x44010000, …)" when iOS draws on the Adreno (or "(amdgpu on /dev/dri/renderD128: sgpu …)" on an
+     * Xclipse), "gpu: 2D only, iOS draws on the CPU: WHY" when the
      * engine could not open the 3D half; null when the log has neither line (no pool, or not yet written). Without root this
      * line is the one way to see it: KGSL's sysfs nodes are closed to the shell and to apps.
      */
@@ -462,6 +463,9 @@ final class HostedRun {
         }
         for (String line : head.split("\n")) {
             int on = line.indexOf(GPU_ON), off = line.indexOf(GPU_OFF);
+            if (on < 0) {
+                on = line.indexOf(GPU_ON_AMDGPU);
+            }
             if (on >= 0) {
                 return "gpu: 3D on the phone's GPU (" + line.substring(on + "gpu: ".length()).trim() + ")";
             }

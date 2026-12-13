@@ -15,12 +15,12 @@ import java.util.regex.Pattern;
 /**
  * The phone gate of the hosted XNU mode (iOS 27 without root), as pure decisions: what a phone must have, one check at a
  * time, each with its own words for the screen. HostedDevice reads the facts off the phone (build values, the engine's
- * --selftest, /dev/kgsl-3d0, the kernel release, the memory) and hands them to {@link #decide}; no Android in here, so the
+ * --selftest, /dev/kgsl-3d0 or an amdgpu render node, the kernel release, the memory) and hands them to {@link #decide}; no Android in here, so the
  * JVM tests run it (HostedGateTest).
  *
  * The checks, in the order their reasons are listed (every failed one is listed, so a phone that is out for three reasons says
  * all three): 64-bit ARM; the Android version the screen needs; the engine's own check of the CPU and the kernel (HostedSelftest);
- * an Adreno GPU with a kernel driver new enough; memory. The storage check stays where it was (HostedService.refusal).
+ * an Adreno GPU with a kernel driver new enough, or a Samsung Xclipse (experimental); memory. The storage check stays where it was (HostedService.refusal).
  *
  * Where the numbers come from:
  * - Android 10 (API 29): the screen's native code (xhscreen.c) calls by name only what API 29 has (ASurfaceControl and
@@ -29,7 +29,11 @@ import java.util.regex.Pattern;
  *   asks no more than the app's own minSdk; the check is here so that a lower minSdk cannot let a phone through unasked.
  * - Kernel 5.10: KGSL of msm-5.4 and older refuses a host pointer into a memfd whose descriptor is open (EINVAL, the published
  *   app's A#148/A#160 finding), and xnuhost keeps its RAM memfd open (its task processes map it); 5.10 and newer take it.
- * - Adreno: drm2kgsl, the guest's GPU layer, speaks KGSL only. Mali and Xclipse have no path.
+ * - Adreno: drm2kgsl, the guest's GPU layer, speaks KGSL. Mali has no path.
+ * - Xclipse (experimental, the xclipse fork): Samsung's sgpu driver is an amdgpu with its own name, a standard DRM render node
+ *   (/dev/dri/renderD128). The engine's amdgpu renderer (asoft-hosted gpu3d_amdgpu.c) takes the guest's pages with
+ *   AMDGPU_GEM_USERPTR, which the Galaxy S24 (Exynos 2400, Xclipse 940, kernel 6.1) passed on 2026-12-13; it runs its own
+ *   self-test at every start and falls back to 2D when that fails, so the kernel is not judged here.
  * - Memory: the S25 Ultra (12 GB, MemTotal 10,513 MiB) ran a 4096 MiB guest with MemAvailable 1.0-1.8 GB; One UI and the system
  *   took MemTotal - MemAvailable = 4,969 MiB before the guest started. An 8 GB phone is not tried, so less memory than that
  *   estimate is a caution on the card and a smaller iOS memory ({@link #ramFor}), not a refusal: nothing was measured that says
@@ -45,7 +49,21 @@ final class HostedGate {
     /** What Android and the system keep before iOS starts (MemTotal - MemAvailable on the S25 Ultra with One UI up), in MiB. */
     static final long ANDROID_BASELINE_MIB = 5000;
 
-    static final int GPU_ADRENO = 0, GPU_MALI = 1, GPU_OTHER = 2;
+    static final int GPU_ADRENO = 0, GPU_MALI = 1, GPU_OTHER = 2, GPU_XCLIPSE = 3;
+
+    /** The kernel drivers of an amdgpu render node the engine's amdgpu renderer takes (main.c's xh_amdgpu_driver_ok). */
+    static boolean amdgpuDriver(String name) {
+        return "sgpu".equals(name) || "amdgpu".equals(name);
+    }
+
+    /**
+     * Samsung Exynos chips with an Xclipse GPU, by Build.SOC_MODEL: Exynos 2200 (s5e9925), 2400 (s5e9945), 2500 (s5e9955),
+     * 1480 (s5e8845) and 1580 (s5e8855). Stands in for {@link #amdgpuDriver} when an app may not read the render node's sysfs.
+     */
+    static boolean xclipseSoc(String socModel) {
+        return socModel != null && java.util.Arrays.asList("s5e9925", "s5e9945", "s5e9955", "s5e8845", "s5e8855")
+                .contains(socModel.toLowerCase(Locale.ROOT));
+    }
 
     /** The phone's total memory (ActivityManager's totalMem) iOS 27 at its default guest RAM needs, in bytes. */
     static long ramFloorBytes() {
@@ -117,9 +135,9 @@ final class HostedGate {
             // CPU and the kernel can do what it needs (on a phone that failed the first checks it was left out on purpose)
             v.reasons.add("iOS 27's engine (" + HostedRun.ENGINE + ") is not in this build, so this phone cannot be checked.");
         }
-        if (!f.skip.contains("gpu") && f.gpu != GPU_ADRENO) {
-            v.reasons.add("iOS 27 only runs on phones with a Qualcomm Adreno GPU for now; " + (f.gpu == GPU_MALI
-                    ? "this phone has a Mali GPU." : "this phone's GPU is another kind (it has no /dev/kgsl-3d0)."));
+        if (!f.skip.contains("gpu") && f.gpu != GPU_ADRENO && f.gpu != GPU_XCLIPSE) {
+            v.reasons.add("iOS 27 only runs on phones with a Qualcomm Adreno or Samsung Xclipse GPU for now; " + (f.gpu == GPU_MALI
+                    ? "this phone has a Mali GPU." : "this phone's GPU is another kind (it has no /dev/kgsl-3d0 and no amdgpu render node)."));
         } else if (!f.skip.contains("kernel") && f.gpu == GPU_ADRENO) {
             int[] k = kernelVersion(f.kernelRelease);
             if (k == null) {
@@ -129,7 +147,9 @@ final class HostedGate {
                         + MIN_KERNEL_MAJOR + "." + MIN_KERNEL_MINOR + " or newer).");
             }
         }
-        if (v.ok() && !modelOk(f.model)) {
+        if (v.ok() && f.gpu == GPU_XCLIPSE) {
+            v.note = "Experimental on Samsung Xclipse GPUs: iOS 27 checks the GPU at each start and draws on the CPU when that check fails.";
+        } else if (v.ok() && !modelOk(f.model)) {
             v.note = "Not tested on this phone model yet: iOS 27 has only been run on the Galaxy S25 Ultra"
                     + (f.model.isEmpty() ? "." : " (this is a " + f.model + ").");
         }
