@@ -193,10 +193,10 @@ public class HostedAddonTest {
         HostedAddon.Pins p = HostedAddon.parse(json, HostedAddon.key(true));
         assertNotNull(p);
         assertNull(p.problem);
-        assertEquals(14030864L, p.size);
-        assertEquals("0c3c00233a5a437e7c8a9c2969510fc8493f9b2a9458afe280996d3f87eb9247", p.sha256);
-        assertEquals("8bd585ece6b49a39edbb0da571ff21c194bc4e37 addons/NativeAdrenoMetal.bundle/NativeAdrenoMetal\n"
-                + "aaf7d0390690d7c2f2081a81ec1f5d042da2193d addons/NativeAdrenoMetal.bundle/libvulkan_freedreno.dylib\n",
+        assertEquals(14030840L, p.size);
+        assertEquals("fca78d5918f0870e7127401e04d8941345f61bebcdace4e668c13319b949ab9d", p.sha256);
+        assertEquals("8b3a4e39cb78b33dbf77e6c58b650805d17dc929 addons/NativeAdrenoMetal.bundle/NativeAdrenoMetal\n"
+                + "6126e02c13b7e3ee794c11ffdb462531a5714657 addons/NativeAdrenoMetal.bundle/libvulkan_freedreno.dylib\n",
                 HostedAddon.listText(p));
         // the Adreno phones keep the entry they had
         assertEquals("c9436ae8ab4dcc9c5f4df39738e4551a08da051a46422a7b0c09b39d7f5f4b51",
