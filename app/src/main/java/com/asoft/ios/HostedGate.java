@@ -67,15 +67,30 @@ final class HostedGate {
 
     /** The phone's total memory (ActivityManager's totalMem) iOS 27 at its default guest RAM needs, in bytes. */
     static long ramFloorBytes() {
-        return (ANDROID_BASELINE_MIB << 20) + HostedPrefs.needBytes(HostedPrefs.DEFAULT_RAM_MIB);
+        return ramFloorBytes(HostedPrefs.DEFAULT_RAM_MIB);
+    }
+
+    /** The phone's total memory a guest of @mib needs beside what Android keeps, in bytes. */
+    static long ramFloorBytes(int mib) {
+        return (ANDROID_BASELINE_MIB << 20) + HostedPrefs.needBytes(mib);
     }
 
     /**
-     * The guest RAM (MiB) a phone with @totalBytes of memory starts with while no other is chosen: the default where the estimate
-     * fits, the smallest choice below it. 0 (unknown) counts as fitting. 3072 has not been run on any phone.
+     * The guest RAM (MiB) a phone with @totalBytes of memory starts with while no other is chosen: the largest choice up to the
+     * default whose estimate fits, else the smallest choice. 0 (unknown) counts as fitting the default. An 8 GB phone gets the
+     * smallest (2048): 3072 on the Galaxy S24 swapped and was closed by Android (HostedPrefs.RAM_CHOICES_MIB).
      */
     static int ramFor(long totalBytes) {
-        return totalBytes <= 0 || totalBytes >= ramFloorBytes() ? HostedPrefs.DEFAULT_RAM_MIB : HostedPrefs.RAM_CHOICES_MIB[0];
+        if (totalBytes <= 0) {
+            return HostedPrefs.DEFAULT_RAM_MIB;
+        }
+        int best = HostedPrefs.RAM_CHOICES_MIB[0];
+        for (int mib : HostedPrefs.RAM_CHOICES_MIB) {
+            if (mib <= HostedPrefs.DEFAULT_RAM_MIB && totalBytes >= ramFloorBytes(mib)) {
+                best = mib;
+            }
+        }
+        return best;
     }
 
     /** Dev builds: checks named in files/hosted27/dev-gate.txt are skipped (see {@link #skips}). */
@@ -156,7 +171,7 @@ final class HostedGate {
         if (v.ok() && !f.skip.contains("ram") && f.totalRamBytes < ramFloorBytes()) {
             String low = String.format(Locale.ROOT, "This phone has %.1f GB of memory; iOS 27 has only been run with %.1f GB or more."
                             + " iOS gets %d GB here instead of %d, and Android may still close it.", f.totalRamBytes / 1e9,
-                    ramFloorBytes() / 1e9, HostedPrefs.RAM_CHOICES_MIB[0] / 1024, HostedPrefs.DEFAULT_RAM_MIB / 1024);
+                    ramFloorBytes() / 1e9, ramFor(f.totalRamBytes) / 1024, HostedPrefs.DEFAULT_RAM_MIB / 1024);
             v.note = v.note == null ? low : v.note + "\n" + low;
         }
         return v;

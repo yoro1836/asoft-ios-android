@@ -15,8 +15,12 @@ final class HostedPrefs {
     private static final String PREFS = "hosted27";
     private static final String KEY_RAM = "ram-mib";
 
-    /** What the guest may be given (MiB); 4096 is what the S25 runs measured used. */
-    static final int[] RAM_CHOICES_MIB = {3072, 4096, 6144};
+    /**
+     * What the guest may be given (MiB); 4096 is what the S25 runs measured used. 2048 is for 8 GB phones: on the Galaxy S24
+     * (8 GB, MemAvailable 2.3 GB at the start) a 3072 MiB guest had 1.3 GiB swapped out by the host, page faults of up to 16 s,
+     * and Android closed the app for low memory after 3 min 43 s (2026-12-14).
+     */
+    static final int[] RAM_CHOICES_MIB = {2048, 3072, 4096, 6144};
     static final int DEFAULT_RAM_MIB = 4096;
 
     /** @mib when it is one of the choices, else the default. */
@@ -57,7 +61,7 @@ final class HostedPrefs {
 
     /**
      * One choice of the memory list: the size, then what sets it apart. Less than this phone's default leaves Android more
-     * (3072 has not been run on any phone: HostedGate.ramFor); more can have Android close iOS.
+     * (HostedGate.ramFor); more can have Android close iOS.
      */
     static String ramLabel(int mib, int defaultMiB) {
         String size = mib / 1024 + " GB";

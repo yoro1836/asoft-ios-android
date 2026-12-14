@@ -278,9 +278,14 @@ public class HostedGateTest {
         f.totalRamBytes = 7_400 * MIB;
         HostedGate.Verdict low = HostedGate.decide(f);
         assertTrue(low.ok());
-        assertEquals("This phone has 7.8 GB of memory; iOS 27 has only been run with 10.1 GB or more. iOS gets 3 GB here instead of 4,"
+        assertEquals("This phone has 7.8 GB of memory; iOS 27 has only been run with 10.1 GB or more. iOS gets 2 GB here instead of 4,"
                 + " and Android may still close it.", low.note);
-        assertEquals(3072, HostedGate.ramFor(f.totalRamBytes));
+        assertEquals(2048, HostedGate.ramFor(f.totalRamBytes));
+        // the Galaxy S24 (8 GB, MemTotal 7.6 GB) gets 2 GB; a 10 GB phone (9.4 GB) fits 3 GB
+        assertEquals(2048, HostedGate.ramFor(7_600_000_000L));
+        assertEquals(3072, HostedGate.ramFor(9_400_000_000L));
+        assertEquals(3072, HostedGate.ramFor(HostedGate.ramFloorBytes(3072)));
+        assertEquals(2048, HostedGate.ramFor(HostedGate.ramFloorBytes(3072) - 1));
         f.totalRamBytes = HostedGate.ramFloorBytes() - 1;
         assertTrue(HostedGate.decide(f).ok());
         assertNotNull(HostedGate.decide(f).note);

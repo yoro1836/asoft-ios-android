@@ -15,6 +15,7 @@ public class HostedRamChoiceTest {
     public void theMenuLineNamesTheSizeInGigabytes() {
         assertEquals("iOS 27's memory: 4 GB…", HostedPrefs.ramMenu(4096));
         assertEquals("iOS 27's memory: 3 GB…", HostedPrefs.ramMenu(3072));
+        assertEquals("iOS 27's memory: 2 GB…", HostedPrefs.ramMenu(2048));
         assertEquals("iOS 27's memory: 6 GB…", HostedPrefs.ramMenu(6144));
     }
 
@@ -31,11 +32,14 @@ public class HostedRamChoiceTest {
         // a phone under the gate's floor starts with 3 GB: then 4 GB is the one that may get iOS closed
         assertEquals("3 GB (default for this phone)", HostedPrefs.ramLabel(3072, 3072));
         assertEquals("4 GB (Android may close iOS)", HostedPrefs.ramLabel(4096, 3072));
+        // an 8 GB phone starts with 2 GB
+        assertEquals("2 GB (default for this phone)", HostedPrefs.ramLabel(2048, 2048));
+        assertEquals("3 GB (Android may close iOS)", HostedPrefs.ramLabel(3072, 2048));
     }
 
     @Test
-    public void theChoicesAreTheThreeSizes() {
-        assertArrayEquals(new int[] {3072, 4096, 6144}, HostedPrefs.RAM_CHOICES_MIB);
+    public void theChoicesAreTheFourSizes() {
+        assertArrayEquals(new int[] {2048, 3072, 4096, 6144}, HostedPrefs.RAM_CHOICES_MIB);
     }
 
     @Test
