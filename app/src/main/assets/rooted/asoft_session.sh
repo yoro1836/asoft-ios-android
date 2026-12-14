@@ -1622,6 +1622,11 @@ base_clocks() {
   fi
   bc_vals=$(awk '{ printf "%s%s %s", (n++ ? ", " : ""), $1, $2 }' "$bc_f")
   say "baseline clocks: ${bc_vals:-none found}${bc_pwr:+; thermal_pwrlevel $bc_pwr}"
+  # An Exynos phone's Xclipse (sgpu) keeps its clocks in /sys/kernel/gpu (exynos_gpu_interface.c of Samsung's kernel source):
+  # read for the log only. Nothing here goes into the baseline file, so the session never writes them.
+  if [ -f "$TR/sys/kernel/gpu/gpu_model" ]; then
+    say "xclipse gpu (read only): $(first_line_of "$TR/sys/kernel/gpu/gpu_model"), clock $(first_line_of "$TR/sys/kernel/gpu/gpu_clock"), max $(first_line_of "$TR/sys/kernel/gpu/gpu_max_clock"), min $(first_line_of "$TR/sys/kernel/gpu/gpu_min_clock"), $(first_line_of "$TR/sys/kernel/gpu/gpu_tmu") C"
+  fi
 }
 
 # base_usb: base/usb (R-6.11)

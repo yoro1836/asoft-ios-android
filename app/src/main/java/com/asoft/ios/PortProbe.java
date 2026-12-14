@@ -150,8 +150,13 @@ final class PortProbe {
         COMMANDS.put("input", "getevent -pl 2>/dev/null | grep -v -E '^[[:space:]]*(id|location|uniq)'; echo @@bus; "
                 + "grep -E '^(I|N): ' /proc/bus/input/devices 2>/dev/null");
         COMMANDS.put("backlight", "grep -H . /sys/class/backlight/*/max_brightness 2>/dev/null");
-        COMMANDS.put("gpu", "ls -d /dev/kgsl-3d0 /dev/udmabuf 2>/dev/null; echo @@values; "
-                + "(cd /sys/class/kgsl/kgsl-3d0 && grep -H . gpu_model *chip*) 2>/dev/null");
+        // An Xclipse (Exynos 2200 and later) has no KGSL: its sgpu driver is an amdgpu with its own name on a DRM render node,
+        // and it names itself in /sys/kernel/gpu/gpu_model ("Samsung Xclipse 940" on the Galaxy S24: exynos_gpu_interface.c of
+        // Samsung's e1s kernel source). The render node's driver comes after @@drm.
+        COMMANDS.put("gpu", "ls -d /dev/kgsl-3d0 /dev/udmabuf /dev/dri/renderD128 2>/dev/null; echo @@values; "
+                + "(cd /sys/class/kgsl/kgsl-3d0 && grep -H . gpu_model *chip*) 2>/dev/null; "
+                + "(cd /sys/kernel/gpu && grep -H . gpu_model) 2>/dev/null; echo @@drm; "
+                + "d=$(readlink /sys/class/drm/renderD128/device/driver 2>/dev/null); [ -n \"$d\" ] && echo \"${d##*/}\"");
         COMMANDS.put("display", "dumpsys display | grep -E 'DisplayDeviceInfo|mSupportedModes|supportedModes'");
         // The services that are up now, then the ones the phone's manifests declare (a HAL that starts on demand is not up
         // until it is used). The manifests are the ones of this phone's variant; the variant's name is not printed.
@@ -546,26 +551,35 @@ final class PortProbe {
         int part = 0;
         boolean kgsl = false;
         boolean udmabuf = false;
+        boolean render = false;
         String model = "";
+        String driver = "";
         List<String> more = new ArrayList<>();
         for (String l : lines) {
             String t = l.trim();
             if (t.equals("@@values")) {
                 part = 1;
+            } else if (t.equals("@@drm")) {
+                part = 3;
             } else if (t.startsWith("@@")) {
                 part = 2;
             } else if (part == 0) {
                 kgsl |= t.equals("/dev/kgsl-3d0");
                 udmabuf |= t.equals("/dev/udmabuf");
+                render |= t.equals("/dev/dri/renderD128");
             } else if (part == 1) {
                 int colon = t.lastIndexOf(':');
                 String path = colon < 0 ? t : t.substring(0, colon);
                 String value = colon < 0 ? "" : t.substring(colon + 1).trim();
                 if (path.endsWith("gpu_model")) {
-                    model = value;
+                    if (model.isEmpty()) {
+                        model = value;      // KGSL's own first, then /sys/kernel/gpu's
+                    }
                 } else if (path.contains("chip")) {
                     more.add("gpu_chip=" + value);
                 }
+            } else if (part == 3 && driver.isEmpty() && t.matches("[A-Za-z0-9_-]{1,32}")) {
+                driver = t;
             }
         }
         f.add(PortFacts.GPU, "kgsl_node=" + (kgsl ? "yes" : "no"));
@@ -574,6 +588,11 @@ final class PortProbe {
             f.add(PortFacts.GPU, l);
         }
         f.add(PortFacts.GPU, "udmabuf=" + (udmabuf ? "yes" : "no"));
+        // only where there is a render node, so a KGSL phone's facts read as before
+        if (render) {
+            f.add(PortFacts.GPU, "render_node=yes");
+            f.add(PortFacts.GPU, "drm_driver=" + (driver.isEmpty() ? "unknown" : driver));
+        }
     }
 
     // ---- the HAL interfaces ----

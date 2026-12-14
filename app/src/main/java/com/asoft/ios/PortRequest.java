@@ -204,8 +204,17 @@ final class PortRequest {
         String kgsl = f.get(PortFacts.GPU, "kgsl_node");
         String model = f.get(PortFacts.GPU, "gpu_model");
         boolean adreno = model != null && model.toLowerCase(Locale.ROOT).contains("adreno");
-        out.add(new Floor("An Adreno GPU through KGSL", kgsl == null ? "not read" : kgsl.equals("yes") && adreno ? "pass" : "fail",
-                (kgsl == null ? "" : "kgsl " + kgsl) + (model == null || model.isEmpty() ? "" : ", " + model), true));
+        String driver = f.get(PortFacts.GPU, "drm_driver");
+        boolean xclipse = !(kgsl != null && kgsl.equals("yes") && adreno) && "yes".equals(f.get(PortFacts.GPU, "render_node"))
+                && HostedGate.amdgpuDriver(driver) && model != null && model.toLowerCase(Locale.ROOT).contains("xclipse");
+        if (xclipse) {
+            // Samsung's Xclipse: the engine's amdgpu renderer (gpu3d_amdgpu.c) drives its render node, as in the mode without
+            // root (the Galaxy S24, Xclipse 940, 2026-12-14). A made-up port names no GPU clock nodes, so the session writes none.
+            out.add(new Floor("An Xclipse GPU through amdgpu", "pass", "renderD128 " + driver + ", " + model, true));
+        } else {
+            out.add(new Floor("An Adreno GPU through KGSL", kgsl == null ? "not read" : kgsl.equals("yes") && adreno ? "pass" : "fail",
+                    (kgsl == null ? "" : "kgsl " + kgsl) + (model == null || model.isEmpty() ? "" : ", " + model), true));
+        }
         out.add(new Floor("Root", "pass", "this request ran as root", true));
         String mem = f.get(PortFacts.HOST, "exec_memfd");
         out.add(new Floor("Code from shared memory, as the app", mem == null || mem.equals("unknown") ? "not read"
@@ -426,7 +435,8 @@ final class PortRequest {
         rows.add(new String[] {"Root", or(mgr, "?") + ", su " + or(f.get(PortFacts.ROOT, "su_version"), "?") + ", SELinux "
                 + or(f.get(PortFacts.HOST, "selinux"), "?")});
         rows.add(new String[] {"GPU", or(f.get(PortFacts.GPU, "gpu_model"), "no kgsl model") + ", kgsl " + or(f.get(PortFacts.GPU, "kgsl_node"), "?")
-                + ", udmabuf " + or(f.get(PortFacts.GPU, "udmabuf"), "?")});
+                + ", udmabuf " + or(f.get(PortFacts.GPU, "udmabuf"), "?")
+                + (f.get(PortFacts.GPU, "drm_driver") == null ? "" : ", renderD128 " + f.get(PortFacts.GPU, "drm_driver"))});
         String rates = rates(f.get(PortFacts.DISPLAY, "panel_modes"));
         rows.add(new String[] {"Panel", or(f.get(PortFacts.DISPLAY, "panel_size"), "?") + (rates.isEmpty() ? "" : ", " + rates + " Hz")
                 + ", density " + or(f.get(PortFacts.DISPLAY, "panel_density"), "?")});

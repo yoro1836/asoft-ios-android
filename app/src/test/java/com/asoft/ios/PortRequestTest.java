@@ -293,6 +293,21 @@ public class PortRequestTest {
     }
 
     @Test
+    public void anXclipseThroughAmdgpuIsTheGpuFloor() {
+        java.util.Map<String, List<String>> a = PortFixtures.s25Answers(5);
+        a.put("gpu", Arrays.asList("/dev/udmabuf", "/dev/dri/renderD128", "@@values", "gpu_model:Samsung Xclipse 940", "@@drm", "sgpu"));
+        List<PortRequest.Floor> x = PortRequest.floors(PortProbe.collect(PortFixtures.root(a, null), PortFixtures.app()));
+        assertEquals("An Xclipse GPU through amdgpu", x.get(4).what);
+        assertEquals("pass", x.get(4).result);
+        assertTrue(PortRequest.blocking(x).isEmpty());
+        // a render node with another driver, or another model, is no Xclipse: the Adreno floor stands and fails
+        a.put("gpu", Arrays.asList("/dev/dri/renderD128", "@@values", "gpu_model:Mali-G720", "@@drm", "panthor"));
+        List<PortRequest.Floor> m = PortRequest.floors(PortProbe.collect(PortFixtures.root(a, null), PortFixtures.app()));
+        assertEquals("An Adreno GPU through KGSL", m.get(4).what);
+        assertEquals("fail", m.get(4).result);
+    }
+
+    @Test
     public void aFloorThatWasNotReadIsNotAPass() {
         PortProbe.App app = PortFixtures.app();
         app.selftest = null;

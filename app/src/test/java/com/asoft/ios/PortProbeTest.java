@@ -229,6 +229,20 @@ public class PortProbeTest {
     }
 
     @Test
+    public void anXclipseNamesItsModelAndItsRenderNode() {
+        // the Galaxy S24 (e1s, Exynos 2400): no KGSL, sgpu on renderD128, and /sys/kernel/gpu/gpu_model from exynos_gpu_interface.c
+        PortFacts f = new PortFacts();
+        PortProbe.gpu(f, Arrays.asList("/dev/udmabuf", "/dev/dri/renderD128", "@@values",
+                "gpu_model:Samsung Xclipse 940", "@@drm", "sgpu"));
+        assertEquals(Arrays.asList("kgsl_node=no", "gpu_model=Samsung Xclipse 940", "udmabuf=yes", "render_node=yes", "drm_driver=sgpu"),
+                f.section(PortFacts.GPU));
+        // a driver name that is not a plain word is not taken
+        PortFacts g = new PortFacts();
+        PortProbe.gpu(g, Arrays.asList("/dev/dri/renderD128", "@@values", "@@drm", "sgpu; rm"));
+        assertEquals("unknown", g.get(PortFacts.GPU, "drm_driver"));
+    }
+
+    @Test
     public void onlyTheFourInterfacesOfTheHals() {
         List<String> h = facts().section(PortFacts.HAL);
         assertEquals(Arrays.asList(

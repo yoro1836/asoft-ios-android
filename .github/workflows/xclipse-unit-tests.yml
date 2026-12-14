@@ -47,7 +47,12 @@ jobs:
           ./gradlew --no-daemon "-Dorg.gradle.java.home=$JAVA_HOME" :app:testDebugUnitTest \
             --tests 'com.asoft.ios.HostedAddonTest' \
             --tests 'com.asoft.ios.HostedGateTest' \
-            --tests 'com.asoft.ios.HostedGpuNoteTest'
+            --tests 'com.asoft.ios.HostedGpuNoteTest' \
+            --tests 'com.asoft.ios.PortProbeTest' \
+            --tests 'com.asoft.ios.PortRequestTest' \
+            --tests 'com.asoft.ios.MadePortTest' \
+            --tests 'com.asoft.ios.PortFilterTest' \
+            --tests 'com.asoft.ios.RootedScriptTest'
       - name: Failed tests
         if: failure()
         run: |
