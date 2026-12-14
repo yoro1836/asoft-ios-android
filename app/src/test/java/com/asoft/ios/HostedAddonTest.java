@@ -185,6 +185,42 @@ public class HostedAddonTest {
         assertEquals(SHIPPED_LIST, HostedAddon.listText(p));
     }
 
+    @Test
+    public void theRealRuntimeJsonCarriesThePinsOfTheXclipseAddon() throws IOException {
+        File f = find("src/main/assets/hosted/runtime.json", "app/src/main/assets/hosted/runtime.json");
+        assertNotNull("runtime.json not found", f);
+        String json = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+        HostedAddon.Pins p = HostedAddon.parse(json, HostedAddon.key(true));
+        assertNotNull(p);
+        assertNull(p.problem);
+        assertEquals(14030864L, p.size);
+        assertEquals("0c3c00233a5a437e7c8a9c2969510fc8493f9b2a9458afe280996d3f87eb9247", p.sha256);
+        assertEquals("8bd585ece6b49a39edbb0da571ff21c194bc4e37 addons/NativeAdrenoMetal.bundle/NativeAdrenoMetal\n"
+                + "aaf7d0390690d7c2f2081a81ec1f5d042da2193d addons/NativeAdrenoMetal.bundle/libvulkan_freedreno.dylib\n",
+                HostedAddon.listText(p));
+        // the Adreno phones keep the entry they had
+        assertEquals("c9436ae8ab4dcc9c5f4df39738e4551a08da051a46422a7b0c09b39d7f5f4b51",
+                HostedAddon.parse(json, HostedAddon.key(false)).sha256);
+    }
+
+    @Test
+    public void aMalformedXclipseEntryIsNamedInItsProblem() {
+        HostedAddon.Pins p = HostedAddon.parse("{\"gpu_addon_xclipse\": 3}", HostedAddon.XCLIPSE_KEY);
+        assertNotNull(p);
+        assertEquals("gpu_addon_xclipse is not an object", p.problem);
+        assertNull(HostedAddon.parse("{\"gpu_addon_xclipse\": 3}"));
+    }
+
+    @Test
+    public void anXclipseReleaseWithoutItsDownloadEntrySaysWhichEntryIsMissing() {
+        try {
+            HostedAddon.downloadUrl("{\"gpuAddon\": {}}", pins(), HostedAddon.XCLIPSE_URL_KEY);
+            fail("no gpuAddonXclipse entry");
+        } catch (IOException e) {
+            assertEquals("setup/hosted27.json has no \"gpuAddonXclipse\" entry", e.getMessage());
+        }
+    }
+
     // -- state
 
     @Test

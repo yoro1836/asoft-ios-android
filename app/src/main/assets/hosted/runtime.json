@@ -38,6 +38,18 @@
     "source": "built on a PC without Xcode from the same pins as the seed's plug-in (NativeMetal b0d6a07, metal2vulkan 624bab3, mesa-droidvm cecc0e96 + 30 patches); D:\\asoft-android\\tmp-oneios-sync\\metal\\local-build\\cand0",
     "shipped_in": "debug builds only (app/src/debug/assets/hosted, gitignored): pull-gpuaddon.sh puts it there and checks this hash; a release carries no plug-in bytes and downloads the file from the url setup/hosted27.json pins (gpuAddon, same size and SHA-256; not uploaded yet, so a release has no plug-in until the owner publishes it and iOS 27 starts with the plug-in of its seed)"
   },
+  "gpu_addon_xclipse": {
+    "file": "kernel.kc.gpuaddon",
+    "size": 14030864,
+    "sha256": "0c3c00233a5a437e7c8a9c2969510fc8493f9b2a9458afe280996d3f87eb9247",
+    "cdhashes": [
+      {"cdhash": "8bd585ece6b49a39edbb0da571ff21c194bc4e37", "name": "addons/NativeAdrenoMetal.bundle/NativeAdrenoMetal"},
+      {"cdhash": "aaf7d0390690d7c2f2081a81ec1f5d042da2193d", "name": "addons/NativeAdrenoMetal.bundle/libvulkan_freedreno.dylib"}
+    ],
+    "what": "the Metal plug-in for Samsung Xclipse GPUs (amdgpu, sgpu render node; Galaxy S24 Exynos 2400): NativeAdrenoMetal on RADV (radv-xclipse) in place of Turnip, the file keeping the name libvulkan_freedreno.dylib; framebuffer fetch reads input attachments without rasterization order, with a storage barrier between draws and between the primitives of a fetching list draw (metal2vulkan patch 9001). Only the plug-in: no App Store service (sapd) as gpu_addon has. Laid in place of gpu_addon on an Xclipse phone (HostedDevice.xclipse). Not run on a phone yet; needs the asoft-hosted xclipse engine (amdgpu renderer)",
+    "source": "yoro1836/asoft-hosted branch xclipse 613203a, workflow metal-xclipse run 49202496273 (macos-26, Xcode 26.6, iPhoneOS 26.5 SDK, minos 27.0, iPhone18,2 24A446): OneiOS c2d281a userland/metal build.sh --xclipse, radv-xclipse 1fb017bd + metal/radv patches 0001-0013, metal2vulkan 624bab3 + NativeMetal b0d6a07 bridge patches + UniXNU 62d0b11 patches + metal/m2v 9001; artifact metal-xclipse 16713329961",
+    "shipped_in": "debug builds only (app/src/debug/assets/hosted/xclipse, gitignored): pull-gpuaddon.sh --xclipse puts it there and checks this hash; a release would download it from setup/hosted27.json's gpuAddonXclipse, which is not there yet (nothing published), so a release lays none on an Xclipse phone"
+  },
   "screen": {
     "library": "libxhscreen.so",
     "source": "app/src/main/cpp/xhscreen.c (adapted from OneiOS runtime/display/src/jni.c) + xhd.c / xhd.h (as they are)",

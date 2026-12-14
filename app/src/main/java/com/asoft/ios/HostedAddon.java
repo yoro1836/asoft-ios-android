@@ -44,6 +44,21 @@ final class HostedAddon {
     static final String LIST = "kernel.kc.gpuaddon.cdhashes";
     /** Where a debug build carries the add-on, as an asset (a release has none). */
     static final String ASSET = "hosted/kernel.kc.gpuaddon";
+    /**
+     * The Samsung Xclipse (amdgpu, sgpu) phones' add-on: the same plug-in built on RADV (radv-xclipse) in place of Turnip, by
+     * yoro1836/asoft-hosted's metal-xclipse workflow. runtime.json pins it as "gpu_addon_xclipse", a debug build carries it at
+     * XCLIPSE_ASSET (pull-gpuaddon.sh --xclipse), and setup/hosted27.json's "gpuAddonXclipse" would say where a release gets
+     * it. An Xclipse phone lays only this one: the Adreno plug-in cannot drive its GPU.
+     */
+    static final String XCLIPSE_ASSET = "hosted/xclipse/kernel.kc.gpuaddon";
+    /** The runtime.json entries and setup/hosted27.json entries of the two add-ons. */
+    static final String KEY = "gpu_addon", XCLIPSE_KEY = "gpu_addon_xclipse", URL_KEY = "gpuAddon",
+            XCLIPSE_URL_KEY = "gpuAddonXclipse";
+
+    /** runtime.json's entry for this phone: the Xclipse one where @xclipse. */
+    static String key(boolean xclipse) {
+        return xclipse ? XCLIPSE_KEY : KEY;
+    }
     /** The words of the download's errors (HostedKit.open: a 404 is "not published yet"). */
     static final String NOUN = "iOS 27 GPU plug-in", NOT_PUBLISHED = "The iOS 27 GPU plug-in is not published yet",
             NOT_PUBLISHED_TAIL = " This build knows where it will be, but nobody has uploaded it yet.";
@@ -88,44 +103,50 @@ final class HostedAddon {
      * that trusts a hash nobody checked would make the engine trust whatever file has it.
      */
     static Pins parse(String runtimeJson) {
+        return parse(runtimeJson, KEY);
+    }
+
+    /** As {@link #parse(String)}, of the entry named @key ("gpu_addon" or "gpu_addon_xclipse"). */
+    static Pins parse(String runtimeJson, String key) {
+        String name = key;
         Object root = MiniJson.parse(runtimeJson);
-        Object e = root instanceof Map ? ((Map<?, ?>) root).get("gpu_addon") : null;
+        Object e = root instanceof Map ? ((Map<?, ?>) root).get(key) : null;
         if (e == null) {
             return null;
         }
         if (!(e instanceof Map)) {
-            return Pins.problem("gpu_addon is not an object");
+            return Pins.problem(name + " is not an object");
         }
         Map<?, ?> m = (Map<?, ?>) e;
         if (!ADDON.equals(MiniJson.str(m, "file"))) {
-            return Pins.problem("gpu_addon names the file \"" + MiniJson.str(m, "file") + "\", not " + ADDON);
+            return Pins.problem(name + " names the file \"" + MiniJson.str(m, "file") + "\", not " + ADDON);
         }
         Object sz = m.get("size");
         if (!(sz instanceof Double) || (Double) sz < 1 || (Double) sz != Math.rint((Double) sz) || (Double) sz > 1e15) {
-            return Pins.problem("gpu_addon's size is not a whole number of bytes, 1 or more");
+            return Pins.problem(name + "'s size is not a whole number of bytes, 1 or more");
         }
         String sha = MiniJson.str(m, "sha256");
         if (!SHA256.matcher(sha).matches()) {
-            return Pins.problem("gpu_addon's sha256 is not 64 lower-case hex digits");
+            return Pins.problem(name + "'s sha256 is not 64 lower-case hex digits");
         }
         Object list = m.get("cdhashes");
         if (!(list instanceof List) || ((List<?>) list).isEmpty()) {
-            return Pins.problem("gpu_addon lists no CDHash");
+            return Pins.problem(name + " lists no CDHash");
         }
         List<Entry> entries = new ArrayList<>();
         for (Object o : (List<?>) list) {
             if (!(o instanceof Map)) {
-                return Pins.problem("a gpu_addon cdhashes entry is not an object");
+                return Pins.problem("a " + name + " cdhashes entry is not an object");
             }
             Map<?, ?> c = (Map<?, ?>) o;
             String h = MiniJson.str(c, "cdhash");
             String name = MiniJson.str(c, "name");
             if (!CDHASH.matcher(h).matches()) {
-                return Pins.problem("a gpu_addon CDHash is not 40 lower-case hex digits");
+                return Pins.problem("a " + name + " CDHash is not 40 lower-case hex digits");
             }
             String bad = nameProblem(name);
             if (bad != null) {
-                return Pins.problem("a gpu_addon file name " + bad);
+                return Pins.problem("a " + name + " file name " + bad);
             }
             entries.add(new Entry(h, name));
         }
@@ -155,19 +176,24 @@ final class HostedAddon {
      * address, or pins another file than @p (then nothing is downloaded: the bytes would be refused anyway).
      */
     static String downloadUrl(String hostedJson, Pins p) throws IOException {
+        return downloadUrl(hostedJson, p, URL_KEY);
+    }
+
+    /** As {@link #downloadUrl(String, Pins)}, of the setup/hosted27.json entry named @key. */
+    static String downloadUrl(String hostedJson, Pins p, String key) throws IOException {
         Object root = MiniJson.parse(hostedJson);
-        Object e = root instanceof Map ? ((Map<?, ?>) root).get("gpuAddon") : null;
+        Object e = root instanceof Map ? ((Map<?, ?>) root).get(key) : null;
         if (!(e instanceof Map)) {
-            throw new IOException("setup/hosted27.json has no \"gpuAddon\" entry");
+            throw new IOException("setup/hosted27.json has no \"" + key + "\" entry");
         }
         Map<?, ?> m = (Map<?, ?>) e;
         String url = MiniJson.str(m, "url");
         if (!url.startsWith("https://") && !url.startsWith("http://")) {
-            throw new IOException("hosted27.json's gpuAddon url \"" + url + "\" is not an http(s) address");
+            throw new IOException("hosted27.json's " + key + " url \"" + url + "\" is not an http(s) address");
         }
         Object sz = m.get("size");
         if (!(sz instanceof Double) || (Double) sz != p.size || !p.sha256.equals(MiniJson.str(m, "sha256"))) {
-            throw new IOException("hosted27.json's gpuAddon pins another file than runtime.json's gpu_addon");
+            throw new IOException("hosted27.json's " + key + " pins another file than runtime.json's add-on entry");
         }
         return url;
     }
@@ -387,10 +413,14 @@ final class HostedAddon {
      * what it has. The update makes the kernel this build pins; the next start then lays the add-on.
      */
     static boolean ensure(Context c) throws IOException {
-        Pins pins = parse(HostedRun.runtimeJson(c));
+        boolean xclipse = HostedDevice.xclipse();
+        Pins pins = parse(HostedRun.runtimeJson(c), key(xclipse));
         if (pins == null) {
-            AppLog.note(c, "hosted: gpu add-on: runtime.json records none");
+            AppLog.note(c, "hosted: gpu add-on: runtime.json records none" + (xclipse ? " for Xclipse (" + XCLIPSE_KEY + ")" : ""));
             return false;
+        }
+        if (xclipse) {
+            AppLog.note(c, "hosted: gpu add-on: Xclipse GPU, the RADV plug-in (" + XCLIPSE_KEY + ")");
         }
         if (pins.problem != null) {
             AppLog.note(c, "hosted: gpu add-on: not laid, the pins are malformed: " + pins.problem);
@@ -412,13 +442,14 @@ final class HostedAddon {
         }
         File tmp = tmpDir(root);
         HostedSetupCore.deleteTree(tmp);
-        InputStream asset = openAsset(c);
+        InputStream asset = openAsset(c, xclipse);
         try {
             Source own = asset == null ? null : () -> asset;
             Source net = null;
             if (own == null) {
                 try (InputStream s = c.getAssets().open("setup/hosted27.json")) {
-                    String url = downloadUrl(new String(Io.readAll(s), StandardCharsets.UTF_8), pins);
+                    String url = downloadUrl(new String(Io.readAll(s), StandardCharsets.UTF_8), pins,
+                            xclipse ? XCLIPSE_URL_KEY : URL_KEY);
                     AppLog.note(c, "hosted: gpu add-on: this build carries none, fetching it (" + pins.size + " bytes) from " + url);
                     net = () -> HostedKit.open(url, NOUN, NOT_PUBLISHED, NOT_PUBLISHED_TAIL);
                 } catch (IOException | RuntimeException e) {
@@ -444,9 +475,9 @@ final class HostedAddon {
     }
 
     /** This build's own copy of the add-on (a debug build's), open; null when it carries none. */
-    private static InputStream openAsset(Context c) {
+    private static InputStream openAsset(Context c, boolean xclipse) {
         try {
-            return c.getAssets().open(ASSET);
+            return c.getAssets().open(xclipse ? XCLIPSE_ASSET : ASSET);
         } catch (IOException e) {
             return null;
         }
@@ -460,7 +491,8 @@ final class HostedAddon {
      * without root) lays it when it can.
      */
     static boolean waiting(Context c) {
-        Pins pins = parse(HostedRun.runtimeJson(c));
+        boolean xclipse = HostedDevice.xclipse();
+        Pins pins = parse(HostedRun.runtimeJson(c), key(xclipse));
         if (pins == null || pins.problem != null) {
             return false;
         }
@@ -468,7 +500,7 @@ final class HostedAddon {
         if (!new File(image, HostedKernelImport.KERNEL).isFile()) {
             return false;
         }
-        try (InputStream ignored = c.getAssets().open(ASSET)) {
+        try (InputStream ignored = c.getAssets().open(xclipse ? XCLIPSE_ASSET : ASSET)) {
             return !PhoneSetupHosted.updateState(c).needed() && state(image, pins) != State.CURRENT;
         } catch (IOException e) {
             return false;
