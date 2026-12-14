@@ -108,45 +108,45 @@ final class HostedAddon {
 
     /** As {@link #parse(String)}, of the entry named @key ("gpu_addon" or "gpu_addon_xclipse"). */
     static Pins parse(String runtimeJson, String key) {
-        String name = key;
+        String entry = key;
         Object root = MiniJson.parse(runtimeJson);
         Object e = root instanceof Map ? ((Map<?, ?>) root).get(key) : null;
         if (e == null) {
             return null;
         }
         if (!(e instanceof Map)) {
-            return Pins.problem(name + " is not an object");
+            return Pins.problem(entry + " is not an object");
         }
         Map<?, ?> m = (Map<?, ?>) e;
         if (!ADDON.equals(MiniJson.str(m, "file"))) {
-            return Pins.problem(name + " names the file \"" + MiniJson.str(m, "file") + "\", not " + ADDON);
+            return Pins.problem(entry + " names the file \"" + MiniJson.str(m, "file") + "\", not " + ADDON);
         }
         Object sz = m.get("size");
         if (!(sz instanceof Double) || (Double) sz < 1 || (Double) sz != Math.rint((Double) sz) || (Double) sz > 1e15) {
-            return Pins.problem(name + "'s size is not a whole number of bytes, 1 or more");
+            return Pins.problem(entry + "'s size is not a whole number of bytes, 1 or more");
         }
         String sha = MiniJson.str(m, "sha256");
         if (!SHA256.matcher(sha).matches()) {
-            return Pins.problem(name + "'s sha256 is not 64 lower-case hex digits");
+            return Pins.problem(entry + "'s sha256 is not 64 lower-case hex digits");
         }
         Object list = m.get("cdhashes");
         if (!(list instanceof List) || ((List<?>) list).isEmpty()) {
-            return Pins.problem(name + " lists no CDHash");
+            return Pins.problem(entry + " lists no CDHash");
         }
         List<Entry> entries = new ArrayList<>();
         for (Object o : (List<?>) list) {
             if (!(o instanceof Map)) {
-                return Pins.problem("a " + name + " cdhashes entry is not an object");
+                return Pins.problem("a " + entry + " cdhashes entry is not an object");
             }
             Map<?, ?> c = (Map<?, ?>) o;
             String h = MiniJson.str(c, "cdhash");
             String name = MiniJson.str(c, "name");
             if (!CDHASH.matcher(h).matches()) {
-                return Pins.problem("a " + name + " CDHash is not 40 lower-case hex digits");
+                return Pins.problem("a " + entry + " CDHash is not 40 lower-case hex digits");
             }
             String bad = nameProblem(name);
             if (bad != null) {
-                return Pins.problem("a " + name + " file name " + bad);
+                return Pins.problem("a " + entry + " file name " + bad);
             }
             entries.add(new Entry(h, name));
         }
