@@ -40,14 +40,14 @@
   },
   "gpu_addon_xclipse": {
     "file": "kernel.kc.gpuaddon",
-    "size": 14030840,
-    "sha256": "fca78d5918f0870e7127401e04d8941345f61bebcdace4e668c13319b949ab9d",
+    "size": 13986368,
+    "sha256": "3d72024346bc03cf647e1aee537c5b05d828ef3cd9d34d582400384d5208b857",
     "cdhashes": [
-      {"cdhash": "8b3a4e39cb78b33dbf77e6c58b650805d17dc929", "name": "addons/NativeAdrenoMetal.bundle/NativeAdrenoMetal"},
-      {"cdhash": "6126e02c13b7e3ee794c11ffdb462531a5714657", "name": "addons/NativeAdrenoMetal.bundle/libvulkan_freedreno.dylib"}
+      {"cdhash": "2e3fb8630ef1f7380fdd49c0a369ffe5aedeec3d", "name": "addons/NativeAdrenoMetal.bundle/NativeAdrenoMetal"},
+      {"cdhash": "f933560ac4eebeee3c1a60d7f0de4a72da72abe7", "name": "addons/NativeAdrenoMetal.bundle/libvulkan_freedreno.dylib"}
     ],
-    "what": "the Metal plug-in for Samsung Xclipse GPUs (amdgpu, sgpu render node; Galaxy S24 Exynos 2400): NativeAdrenoMetal on RADV (radv-xclipse) in place of Turnip, the file keeping the name libvulkan_freedreno.dylib; framebuffer fetch reads input attachments without rasterization order, with a storage barrier between draws and between the primitives of a fetching list draw (metal2vulkan patch 9001); RADV exports vkGetInstanceProcAddr, which metal2vulkan opens it by (asoft-hosted radv patch 0014). Only the plug-in: no App Store service (sapd) as gpu_addon has. Laid in place of gpu_addon on an Xclipse phone (HostedDevice.xclipse). Not run on a phone yet; needs the asoft-hosted xclipse engine (amdgpu renderer)",
-    "source": "yoro1836/asoft-hosted branch xclipse 613203a, workflow metal-xclipse run 49202496273 (macos-26, Xcode 26.6, iPhoneOS 26.5 SDK, minos 27.0, iPhone18,2 24A446): OneiOS c2d281a userland/metal build.sh --xclipse, radv-xclipse 1fb017bd + metal/radv patches 0001-0013, metal2vulkan 624bab3 + NativeMetal b0d6a07 bridge patches + UniXNU 62d0b11 patches + metal/m2v 9001; artifact metal-xclipse 16713329961",
+    "what": "the Metal plug-in for Samsung Xclipse GPUs (amdgpu, sgpu render node; Galaxy S24 Exynos 2400): NativeAdrenoMetal on RADV (radv-xclipse) in place of Turnip, the file keeping the name libvulkan_freedreno.dylib; framebuffer fetch reads input attachments without rasterization order, with a storage barrier between draws and between the primitives of a fetching list draw (metal2vulkan patch 9001); RADV exports vkGetInstanceProcAddr, which metal2vulkan opens it by (asoft-hosted radv patch 0014); the Darwin vdrm syncobj provider sets errno on failure, so a zero-timeout poll is VK_TIMEOUT and not VK_ERROR_UNKNOWN, which had made the device fail with -13 (patch 0015). Only the plug-in: no App Store service (sapd) as gpu_addon has. Laid in place of gpu_addon on an Xclipse phone (HostedDevice.xclipse). Not run on a phone yet; needs the asoft-hosted xclipse engine (amdgpu renderer)",
+    "source": "yoro1836/asoft-hosted branch xclipse 94d5a60, workflow metal-xclipse run 49255686789 (xcode-27, Xcode 27.2, iPhoneOS 27.2 SDK, minos 27.0): OneiOS userland/metal build.sh --xclipse, radv-xclipse 1fb017bd + metal/radv patches 0001-0015, metal2vulkan 624bab3 + NativeMetal bridge patches + UniXNU patches + metal/m2v 9001",
     "shipped_in": "debug builds only (app/src/debug/assets/hosted/xclipse, gitignored): pull-gpuaddon.sh --xclipse puts it there and checks this hash; a release would download it from setup/hosted27.json's gpuAddonXclipse, which is not there yet (nothing published), so a release lays none on an Xclipse phone"
   },
   "screen": {
