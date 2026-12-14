@@ -31,7 +31,8 @@ jobs:
       - name: Unit tests of the Xclipse changes
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :app:testDebugUnitTest \
+          # gradle.properties names a Windows JDK (org.gradle.java.home); the runner's own is used instead.
+          ./gradlew --no-daemon "-Dorg.gradle.java.home=$JAVA_HOME" :app:testDebugUnitTest \
             --tests 'com.asoft.ios.HostedAddonTest' \
             --tests 'com.asoft.ios.HostedGateTest' \
             --tests 'com.asoft.ios.HostedGpuNoteTest'
