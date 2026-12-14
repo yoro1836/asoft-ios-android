@@ -30,6 +30,18 @@ jobs:
           java-version: '17'
       - name: Unit tests of the Xclipse changes
         run: |
+          # The JVM tests need no native library: this run's copy of app/build.gradle drops the NDK pin and the CMake build,
+          # so the runner neither fetches nor builds the NDK (whose licence this workflow does not accept for anyone).
+          python3 - <<'PY'
+          import re
+          p = 'app/build.gradle'
+          s = open(p).read()
+          s, a = re.subn(r"\n\s*ndkVersion '[^']*'", '', s)
+          s, b = re.subn(r"\n\s*externalNativeBuild \{\n\s*cmake \{[^}]*\}\n\s*\}", '', s)
+          s, c = re.subn(r"\n\s*ndk \{ abiFilters[^}]*\}", '', s)
+          assert (a, b) == (1, 1), (a, b, c)
+          open(p, 'w').write(s)
+          PY
           chmod +x gradlew
           # gradle.properties names a Windows JDK (org.gradle.java.home); the runner's own is used instead.
           ./gradlew --no-daemon "-Dorg.gradle.java.home=$JAVA_HOME" :app:testDebugUnitTest \
